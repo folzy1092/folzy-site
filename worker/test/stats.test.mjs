@@ -1,95 +1,9 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
-import worker, { NowState, artwork, boundaries, cleanTrack, computeStats, cover, fromPush, pickScTrack, rememberCovers, toTrack, withCovers } from '../src/index.js';
+import worker, { NowState, artwork, cleanStats, cleanTrack, fromPush, pickScTrack, rememberCovers, withCovers } from '../src/index.js';
 
 // тесты без сети: всё, что не подменено в самом тесте, получает 404
 globalThis.fetch = async () => new Response('', { status: 404 });
-
-const TZ = 'Europe/Riga';
-// воскресенье, 8 ноября 2026, 23:30 по Риге (UTC+2)
-const NOW = Date.UTC(2026, 10, 8, 21, 30) / 1000;
-
-test('границы суток, недели и месяца считаются по Риге', () => {
-  const b = boundaries(NOW, TZ);
-  assert.equal(b.today, Date.UTC(2026, 10, 7, 22) / 1000);    // 8 ноя 00:00 Рига
-  assert.equal(b.week, Date.UTC(2026, 10, 1, 22) / 1000);     // пн 2 ноя 00:00 Рига
-  assert.equal(b.month, Date.UTC(2026, 9, 31, 22) / 1000);    // 1 ноя 00:00 Рига
-  assert.equal(b.dayOfMonth, 8);
-});
-
-test('МСК: сутки с 00:00 по Москве (UTC+3, без перехода на летнее)', () => {
-  const b = boundaries(NOW, 'Europe/Moscow');                 // 9 ноя 00:30 по Москве
-  assert.equal(b.today, Date.UTC(2026, 10, 8, 21) / 1000);    // 9 ноя 00:00 МСК
-  assert.equal(b.week, Date.UTC(2026, 10, 8, 21) / 1000);     // понедельник 9 ноя
-  assert.equal(b.month, Date.UTC(2026, 9, 31, 21) / 1000);    // 1 ноя 00:00 МСК
-  assert.equal(b.dayOfMonth, 9);
-});
-
-test('летнее время: в июле Рига UTC+3', () => {
-  const july = Date.UTC(2026, 6, 15, 12) / 1000;
-  assert.equal(boundaries(july, TZ).today, Date.UTC(2026, 6, 14, 21) / 1000);
-});
-
-test('статистика: окна, среднее за день, топ, оценка длительности', () => {
-  const t = (title, ts) => ({ title, artist: 'A', cover: null, link: '', ts });
-  const today = Date.UTC(2026, 10, 8, 10) / 1000;
-  const thisWeek = Date.UTC(2026, 10, 3, 10) / 1000;
-  const thisMonth = Date.UTC(2026, 10, 1, 10) / 1000;    // воскресенье прошлой недели
-  const lastMonth = Date.UTC(2026, 9, 30, 10) / 1000;
-  const scrobbles = [t('x', today), t('x', today), t('y', thisWeek), t('z', thisMonth), t('old', lastMonth)];
-  const known = { 'a|x': 200, 'a|y': 100, 'a|z': 0 };          // z неизвестна → медиана
-  const s = computeStats(scrobbles, known, NOW, TZ);
-  assert.deepEqual(s.today, { tracks: 2, seconds: 400 });
-  assert.deepEqual(s.week, { tracks: 3, seconds: 500 });
-  assert.deepEqual(s.month, { tracks: 4, seconds: 700 });       // z = медиана [100, 200] → 200
-  assert.deepEqual(s.avg_day, { tracks: 1, seconds: 88 });       // 700 / 8 дней
-  assert.equal(s.estimated, true);
-  assert.equal(s.top[0].title, 'x');
-  assert.equal(s.top[0].plays, 2);
-  assert.ok(!s.top.some((x) => x.title === 'old'));
-});
-
-test('заглушка Last.fm вместо обложки не отдаётся', () => {
-  const ph = [{ size: 'extralarge', '#text': 'https://lastfm.freetls.fastly.net/i/u/300x300/2a96cbd8b46e442fc41c2b86b821562f.png' }];
-  assert.equal(cover(ph), null);
-  assert.equal(cover([{ size: 'extralarge', '#text': 'https://img/x.jpg' }]), 'https://img/x.jpg');
-});
-
-test('ссылка на трек ведёт в поиск SoundCloud', () => {
-  const tr = toTrack({ name: 'Track', artist: { '#text': 'Artist' }, image: [] });
-  assert.equal(tr.link, 'https://soundcloud.com/search?q=Artist%20Track');
-});
-
-test('/now: играет и не играет', async () => {
-  const env = { LASTFM_API_KEY: 'k', LASTFM_USER: 'u' };
-  const answer = (track) => async () => new Response(JSON.stringify({ recenttracks: { track } }));
-  const original = globalThis.fetch;
-  try {
-    globalThis.fetch = answer([
-      { name: 'Live', artist: { '#text': 'A' }, '@attr': { nowplaying: 'true' }, image: [] },
-      { name: 'Prev', artist: { '#text': 'B' }, date: { uts: '100' }, image: [] },
-    ]);
-    let res = await worker.fetch(new Request('https://w/now'), env, {});
-    let body = await res.json();
-    assert.equal(res.headers.get('Access-Control-Allow-Origin'), '*');
-    assert.equal(body.playing, true);
-    assert.equal(body.track.title, 'Live');
-
-    globalThis.fetch = answer({ name: 'Prev', artist: { '#text': 'B' }, date: { uts: '100' }, image: [] });
-    // свежий воркер-кэш на 15 с — берём новый env, чтобы не попасть в память
-    res = await worker.fetch(new Request('https://w/now?x'), { ...env, LASTFM_USER: 'u2' }, {});
-    body = await res.json();
-    assert.ok(body.playing === true || body.playing === false);
-  } finally {
-    globalThis.fetch = original;
-  }
-});
-
-test('без ключа — понятная ошибка', async () => {
-  const res = await worker.fetch(new Request('https://w/'), {}, {});
-  assert.equal(res.status, 500);
-  assert.match((await res.json()).error, /LASTFM/);
-});
 
 // Durable Object в памяти: тот же NowState, хранилище — Map
 function fakeNow() {
@@ -103,7 +17,7 @@ const push = (env, body, token = 'secret') => worker.fetch(new Request('https://
 }), env, {});
 
 test('бот: без токена — 401, с токеном трек отдаётся с позицией на сейчас', async () => {
-  const env = { LASTFM_API_KEY: 'k', LASTFM_USER: 'bot-1', PUSH_TOKEN: 'secret', NOW: fakeNow() };
+  const env = { PUSH_TOKEN: 'secret', NOW: fakeNow() };
   const at = Date.now() / 1000 - 10;
   const track = { title: 'T', artist: 'A', cover: 'https://i/c.jpg', link: 'https://soundcloud.com/a/t', duration: 200, position: 30, at };
   assert.equal((await push(env, { playing: true, track }, 'wrong')).status, 401);
@@ -116,31 +30,16 @@ test('бот: без токена — 401, с токеном трек отдаё
   assert.ok(body.server_time > 0);
 });
 
-test('бот: «не играет» + последний трек не трогают Last.fm', async () => {
-  const env = { LASTFM_API_KEY: 'k', LASTFM_USER: 'bot-2', PUSH_TOKEN: 'secret', NOW: fakeNow() };
+test('бот: «не играет» + последний трек — без сети', async () => {
+  const env = { PUSH_TOKEN: 'secret', NOW: fakeNow() };
   const original = globalThis.fetch;
-  globalThis.fetch = async () => { throw new Error('Last.fm не должен вызываться'); };
+  globalThis.fetch = async () => { throw new Error('сеть не должна вызываться'); };
   try {
     await push(env, { playing: false, last: { title: 'Prev', artist: 'B', ts: 100 } });
     const body = await (await worker.fetch(new Request('https://w/now'), env, {})).json();
     assert.equal(body.playing, false);
     assert.equal(body.last.title, 'Prev');
     assert.equal(body.source, 'bot');
-  } finally {
-    globalThis.fetch = original;
-  }
-});
-
-test('бот замолчал дольше PUSH_FRESH — берём Last.fm', async () => {
-  const env = { LASTFM_API_KEY: 'k', LASTFM_USER: 'bot-3', PUSH_TOKEN: 'secret', NOW: fakeNow() };
-  await env.NOW.get().fetch('https://now/', { method: 'PUT', body: JSON.stringify({ playing: true, track: { title: 'Old' }, received: 1 }) });
-  const original = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ recenttracks: { track: [
-    { name: 'FromLastfm', artist: { '#text': 'C' }, '@attr': { nowplaying: 'true' }, image: [] }] } }));
-  try {
-    const body = await (await worker.fetch(new Request('https://w/now'), env, {})).json();
-    assert.equal(body.source, 'lastfm');
-    assert.equal(body.track.title, 'FromLastfm');
   } finally {
     globalThis.fetch = original;
   }
@@ -181,23 +80,6 @@ test('обложки: запоминаются от бота, повторно �
   await withCovers(env, top);
   assert.equal(top[0].cover, 'https://i1.sndcdn.com/z.jpg');
   assert.equal(top[1].cover, null);
-});
-
-test('обложка из пуша бота попадает в ответ из Last.fm', async () => {
-  const env = { LASTFM_API_KEY: 'k', LASTFM_USER: 'covers-1', PUSH_TOKEN: 'secret', NOW: fakeNow(), CACHE: fakeKv() };
-  await push(env, { playing: true, track: { title: 'T', artist: 'A', cover: 'https://i/c.jpg', duration: 100, position: 1, at: Date.now() / 1000 } });
-  // бот замолчал надолго — ответ берётся из Last.fm, где обложки нет
-  await env.NOW.get().fetch('https://now/', { method: 'PUT', body: JSON.stringify({ playing: false, track: null, received: 1 }) });
-  const original = globalThis.fetch;
-  globalThis.fetch = async () => new Response(JSON.stringify({ recenttracks: { track: [
-    { name: 'T', artist: { '#text': 'A' }, '@attr': { nowplaying: 'true' }, image: [] }] } }));
-  try {
-    const body = await (await worker.fetch(new Request('https://w/now'), env, {})).json();
-    assert.equal(body.source, 'lastfm');
-    assert.equal(body.track.cover, 'https://i/c.jpg');
-  } finally {
-    globalThis.fetch = original;
-  }
 });
 
 // ── SoundCloud ──
@@ -264,12 +146,6 @@ test('song.link с SoundCloud внутри разворачивается в п�
   assert.equal(cleanTrack({ title: 'X', link: 'https://song.link/ya/123' }).link, 'https://song.link/ya/123');
 });
 
-test('бот: точная длина трека попадает в кэш длительностей', async () => {
-  const env = { LASTFM_API_KEY: 'k', LASTFM_USER: 'dur-1', PUSH_TOKEN: 'secret', NOW: fakeNow(), CACHE: fakeKv() };
-  await push(env, { playing: true, track: { title: 'Zombie', artist: 'cowboyclicker', duration: 131, position: 1, at: Date.now() / 1000 } });
-  assert.equal(await env.CACHE.get('dur2:cowboyclicker|zombie'), '131');
-});
-
 test('онлайн: вкладки считаются, ушедшие и мусорные id — нет', async () => {
   const env = { NOW: fakeNow() };
   const hit = async (body) => (await worker.fetch(new Request('https://w/presence', { method: 'POST', body: JSON.stringify(body) }), env, {})).json();
@@ -282,8 +158,8 @@ test('онлайн: вкладки считаются, ушедшие и мус�
   assert.equal((await res.json()).online, 1);
 });
 
-test('Dotify оборвал трек посреди — сайт доигрывает его по часам до конца', async () => {
-  const env = { LASTFM_API_KEY: 'k', LASTFM_USER: 'hold-1', PUSH_TOKEN: 'secret', NOW: fakeNow() };
+test('плеер оборвал трек посреди — сайт доигрывает его по часам до конца', async () => {
+  const env = { PUSH_TOKEN: 'secret', NOW: fakeNow() };
   const now = Date.now() / 1000;
   await push(env, { playing: true, track: { title: 'Long', artist: 'A', duration: 200, position: 50, at: now - 10 } });
   await push(env, { playing: false });
@@ -303,4 +179,59 @@ test('удерживаемый трек доиграл — тишина; нов�
   assert.equal(fromPush({ track: null, held, received: 1000 }, 1011).playing, false);
   const fresh = { title: 'New', artist: 'B', duration: 100, position: 1, at: 1005 };
   assert.equal(fromPush({ track: fresh, held, received: 1005 }, 1006).track.title, 'New');
+});
+
+test('бот замолчал дольше PUSH_FRESH — «не играет» и последний трек, без Last.fm', async () => {
+  const env = { PUSH_TOKEN: 'secret', NOW: fakeNow(), CACHE: fakeKv() };
+  await env.CACHE.put('cover:a|old', 'https://i/old.jpg');
+  await env.CACHE.put('sc3:a|old', JSON.stringify({ none: true }));
+  await env.NOW.get().fetch('https://now/', { method: 'PUT', body: JSON.stringify({
+    playing: true, track: { title: 'Old', artist: 'A', duration: 100, position: 5, at: 1 }, received: 1 }) });
+  const body = await (await worker.fetch(new Request('https://w/now'), env, {})).json();
+  assert.equal(body.source, 'bot');
+  assert.equal(body.playing, false);
+  assert.equal(body.track, null);
+  assert.equal(body.last.title, 'Old');
+  assert.equal(body.last.cover, 'https://i/old.jpg');
+  assert.equal(body.last.at, undefined);
+});
+
+test('бот ни разу не писал — «не играет» без ошибки', async () => {
+  const body = await (await worker.fetch(new Request('https://w/now'), { NOW: fakeNow() }, {})).json();
+  assert.equal(body.playing, false);
+  assert.equal(body.last, null);
+});
+
+const sendStats = (env, body, token = 'secret') => worker.fetch(new Request('https://w/stats', {
+  method: 'POST', headers: { Authorization: `Bearer ${token}`, 'Content-Type': 'application/json' }, body: JSON.stringify(body),
+}), env, {});
+
+test('статистика: от бота с токеном хранится и отдаётся, без токена — 401', async () => {
+  const env = { PUSH_TOKEN: 'secret', NOW: fakeNow() };
+  const stats = {
+    today: { tracks: 2, seconds: 400 }, week: { tracks: 3, seconds: 500 }, month: { tracks: 4, seconds: 700 },
+    avg_day: { tracks: 1, seconds: 88 }, estimated: true, tz: 'Europe/Moscow', updated: 1700000000,
+    top: [{ title: 'x', artist: 'A', cover: 'https://i1.sndcdn.com/x.jpg', link: 'https://soundcloud.com/a/x', plays: 2 }],
+  };
+  assert.equal((await sendStats(env, stats, 'wrong')).status, 401);
+  assert.equal((await sendStats(env, 'мусор')).status, 400);
+  assert.equal((await sendStats(env, stats)).status, 200);
+  const got = await (await worker.fetch(new Request('https://w/stats'), env, {})).json();
+  assert.deepEqual(got.month, { tracks: 4, seconds: 700 });
+  assert.equal(got.top[0].plays, 2);
+  assert.equal(got.top[0].link, 'https://soundcloud.com/a/x');
+  const root = await (await worker.fetch(new Request('https://w/'), env, {})).json();
+  assert.equal(root.stats.today.tracks, 2);
+});
+
+test('статистика: пока бот не прислал — нули; чужие ссылки и лишние поля отбрасываются', async () => {
+  const empty = await (await worker.fetch(new Request('https://w/stats'), { NOW: fakeNow() }, {})).json();
+  assert.deepEqual(empty.today, { tracks: 0, seconds: 0 });
+  assert.deepEqual(empty.top, []);
+  const clean = cleanStats({ today: { tracks: -3, seconds: 'x' }, evil: 1,
+    top: [{ title: 'T', artist: 'A', link: 'https://evil.example/x', plays: 5 }, { artist: 'без названия' }] });
+  assert.deepEqual(clean.today, { tracks: 0, seconds: 0 });
+  assert.equal(clean.evil, undefined);
+  assert.equal(clean.top.length, 1);
+  assert.equal(clean.top[0].link, 'https://soundcloud.com/search?q=A%20T');
 });

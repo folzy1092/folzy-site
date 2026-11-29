@@ -1,10 +1,10 @@
 # -*- coding: utf-8 -*-
 """Установка folzy-music одной командой:  cd worker && python setup.py
 
-1. Создаёт PUSH_TOKEN (общий секрет сайта и selfbot), находит LASTFM_API_KEY и показывает оба.
+1. Создаёт PUSH_TOKEN (общий секрет сайта и selfbot) и показывает его.
 2. Вход в Cloudflare (откроется браузер, если ещё не вошёл).
 3. KV для кэша: создаёт и вписывает id в wrangler.toml.
-4. Деплой воркера, секреты LASTFM_API_KEY и PUSH_TOKEN, проверка /now и /stats.
+4. Деплой воркера, секрет PUSH_TOKEN, проверка /now и /stats.
 5. Адрес воркера — в assets/js/config.js сайта, коммит и пуш (GitHub Pages обновит folzy.ru).
 6. .env контейнера selfbot через API панели Pterodactyl: SITE_NOW_URL и SITE_PUSH_TOKEN
    (до записи — копия /.env.site-backup, после — сверка), затем по твоему «y» — перезапуск сервера.
@@ -32,7 +32,7 @@ PROJECTS = os.path.dirname(SITE)
 WRANGLER_TOML = os.path.join(HERE, 'wrangler.toml')
 CONFIG_JS = os.path.join(SITE, 'assets', 'js', 'config.js')
 LOCAL_ENVS = [os.path.join(PROJECTS, 'selfbot', 'code', '.env'), os.path.join(PROJECTS, 'lengu', '.env')]
-KEY_NAMES = ('LASTFM_API_KEY', 'PTERO_API_KEY', 'PTERO_PANEL_URL', 'PTERO_SERVER_ID')
+KEY_NAMES = ('PTERO_API_KEY', 'PTERO_PANEL_URL', 'PTERO_SERVER_ID')
 PANEL_DEFAULT = 'https://p.host.rooni.dev'
 SERVER_DEFAULT = 'b77aca45'
 REMOTE_ENV = '/.env'
@@ -250,18 +250,12 @@ def main():
         try:
             remote_env = Panel(keys).read(REMOTE_ENV)
             ok(f'.env на сервере прочитан ({len(remote_env.splitlines())} строк)')
-            keys.setdefault('LASTFM_API_KEY', parse_env(remote_env).get('LASTFM_API_KEY'))
         except Exception as e:
             warn(f'{e}. Шаг с сервером пропущу — строки для .env покажу в конце.')
-    if not keys.get('LASTFM_API_KEY'):
-        keys['LASTFM_API_KEY'] = ask('Ключ Last.fm (last.fm/api/account/create):')
-    if not re.fullmatch(r'[0-9a-fA-F]{32}', keys.get('LASTFM_API_KEY') or ''):
-        fail('Ключ Last.fm — 32 символа 0-9a-f. Проверь и запусти снова.')
 
     push_token = secrets.token_urlsafe(32)
     print(f"""
-  {bold('Сохрани себе — эти значения нужны воркеру и боту:')}
-    LASTFM_API_KEY  = {keys['LASTFM_API_KEY']}
+  {bold('Сохрани себе — это значение нужно воркеру и боту:')}
     PUSH_TOKEN      = {push_token}      {yellow('(новый, создан сейчас)')}""")
 
     # 2. Cloudflare
@@ -274,7 +268,7 @@ def main():
     ok('Cloudflare: вошёл')
 
     # 3. KV
-    step(3, 'KV для кэша длительностей и статистики')
+    step(3, 'KV для кэша обложек SoundCloud')
     with open(WRANGLER_TOML, encoding='utf-8') as f:
         toml = f.read()
     kv_id = kv_id_from_toml(toml)
@@ -306,13 +300,13 @@ def main():
     try:
         path = os.path.join(tmp, 'secrets.json')
         with open(path, 'w', encoding='utf-8') as f:
-            json.dump({'LASTFM_API_KEY': keys['LASTFM_API_KEY'], 'PUSH_TOKEN': push_token}, f)
+            json.dump({'PUSH_TOKEN': push_token}, f)
         code, _ = wrangler('secret', 'bulk', path, stdin=subprocess.DEVNULL)
     finally:
         shutil.rmtree(tmp, ignore_errors=True)
     if code != 0:
         fail('Секреты не записались. Вывод wrangler выше.')
-    ok('секреты LASTFM_API_KEY и PUSH_TOKEN записаны')
+    ok('секрет PUSH_TOKEN записан')
 
     print('  проверяю endpoint…')
     time.sleep(4)          # секреты применяются за пару секунд

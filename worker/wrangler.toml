@@ -3,7 +3,6 @@ main = "src/index.js"
 compatibility_date = "2026-11-01"
 
 [vars]
-LASTFM_USER = "wxnna_cry"
 TIMEZONE = "Europe/Moscow"   # МСК, как в selfbot
 
 # «Сейчас играет» от selfbot. SQLite-класс — работает и на бесплатном плане.
@@ -15,12 +14,11 @@ class_name = "NowState"
 tag = "v1"
 new_sqlite_classes = ["NowState"]
 
-# Кэш длительностей треков и статистики. Создать: npx wrangler kv namespace create CACHE
-# и вписать сюда выданный id. Без KV воркер тоже работает, но время считает грубее.
+# Кэш обложек и поиска SoundCloud. Создать: npx wrangler kv namespace create CACHE
+# и вписать сюда выданный id. Без KV воркер тоже работает, но ищет обложки заново.
 [[kv_namespaces]]
 binding = "CACHE"
 id = "b80420e60264419a89b851c059e1f5ae"
 
 # Секреты — не сюда, а командами:
-#   npx wrangler secret put LASTFM_API_KEY   ключ Last.fm
 #   npx wrangler secret put PUSH_TOKEN       общий токен с selfbot (SITE_PUSH_TOKEN в .env бота)
