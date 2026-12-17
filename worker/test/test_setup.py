@@ -37,13 +37,26 @@ class EnvTest(unittest.TestCase):
 
 class TomlTest(unittest.TestCase):
     def test_kv_id_replaces_commented_block_and_round_trips(self):
-        toml = read('wrangler.toml')
+        # Test a fresh configuration without depending on the deployed binding.
+        toml = (
+            '[vars]\nTIMEZONE = "Europe/Moscow"\n'
+            '[[durable_objects.bindings]]\nname = "NOW"\nclass_name = "NowState"\n'
+            '# [[kv_namespaces]]\n# binding = "CACHE"\n# id = "..."\n'
+        )
         self.assertIsNone(setup.kv_id_from_toml(toml))
         filled = setup.set_kv_id(toml, ID)
         self.assertEqual(setup.kv_id_from_toml(filled), ID)
         self.assertEqual(setup.kv_id_from_toml(setup.set_kv_id(filled, 'b' * 32)), 'b' * 32)
         self.assertIn('[[durable_objects.bindings]]', filled)
         self.assertIn('Europe/Moscow', filled)
+        self.assertNotIn('# [[kv_namespaces]]', filled)
+        self.assertEqual(filled.count('[[kv_namespaces]]'), 1)
+
+    def test_kv_id_appends_a_missing_block(self):
+        starting = 'name = "fixture"\n'
+        filled = setup.set_kv_id(starting, ID)
+        self.assertTrue(filled.startswith(starting))
+        self.assertEqual(setup.kv_id_from_toml(filled), ID)
 
 
 class WranglerOutputTest(unittest.TestCase):
