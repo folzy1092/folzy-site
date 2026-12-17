@@ -230,7 +230,7 @@
   };
 
   const loadNow = async () => {
-    try { renderNow(await get('/now')); } catch (e) { failNow('Last.fm не ответил. Попробую ещё раз через минуту.'); }
+    try { renderNow(await get('/now')); } catch (e) { failNow('Сервис музыки не ответил. Попробую ещё раз.'); }
   };
   const loadStats = async () => {
     try { renderStats(await get('/stats')); } catch (e) { failStats('Статистика не загрузилась. Нажми «обновить» или зайди чуть позже.'); }
