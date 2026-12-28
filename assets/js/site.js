@@ -183,39 +183,58 @@
     dot.addEventListener('animationend', () => dot.remove());
   });
 
-  // ── iPhone: наклон за курсором, поворот по клику, один разворот при первом показе ──
+  // Поворот и наклон на разных слоях, чтобы движение мыши не прерывало анимацию.
   const phone = $('#iphone');
   if (phone) {
+    const stage = phone.closest('.phone-stage');
+    const button = $('#phone-flip');
+    let introTimer;
+    let intro;
     let flipped = false;
-    const setFlip = (deg) => phone.style.setProperty('--flip', `${deg}deg`);
-    const flip = () => { flipped = !flipped; setFlip(flipped ? 180 : 0); };
+    const showFace = (back) => {
+      flipped = back;
+      phone.style.setProperty('--flip', back ? '180deg' : '0deg');
+      const action = back ? 'Показать экран iPhone' : 'Показать заднюю панель iPhone';
+      phone.setAttribute('aria-label', action);
+      button.setAttribute('aria-label', 'Повернуть. ' + action);
+    };
+    const flip = () => {
+      intro?.disconnect();
+      clearTimeout(introTimer);
+      showFace(!flipped);
+    };
     phone.addEventListener('click', flip);
-    phone.addEventListener('keydown', (e) => { if (e.key === 'Enter' || e.key === ' ') { e.preventDefault(); flip(); } });
-    $('#phone-flip').addEventListener('click', flip);
+    phone.addEventListener('keydown', (e) => {
+      if (e.key !== 'Enter' && e.key !== ' ') return;
+      e.preventDefault();
+      if (!e.repeat) flip();
+    });
+    button.addEventListener('click', flip);
 
     if (!reduced) {
-      const stage = phone.closest('.phone-stage');
       stage.addEventListener('pointermove', (e) => {
         if (e.pointerType !== 'mouse') return;
         const r = stage.getBoundingClientRect();
         const x = (e.clientX - r.left) / r.width - 0.5;
         const y = (e.clientY - r.top) / r.height - 0.5;
         phone.classList.add('is-tracking');
-        phone.style.setProperty('--ry', `${x * 26}deg`);
-        phone.style.setProperty('--rx', `${-y * 18}deg`);
+        phone.style.setProperty('--ry', `${x * 22}deg`);
+        phone.style.setProperty('--rx', `${-y * 14}deg`);
       });
       stage.addEventListener('pointerleave', () => {
         phone.classList.remove('is-tracking');
         phone.style.setProperty('--ry', '0deg');
         phone.style.setProperty('--rx', '0deg');
       });
-      // при первом появлении телефон стоит спиной и разворачивается экраном к тебе
-      setFlip(-180);
-      new IntersectionObserver(([e], obs) => {
-        if (!e.isIntersecting) return;
-        setTimeout(() => setFlip(0), 250);
-        obs.disconnect();
-      }, { threshold: 0.5 }).observe(phone);
+
+      // Запускаем первый поворот только один раз. Любое действие посетителя его отменяет.
+      showFace(true);
+      intro = new IntersectionObserver(([entry]) => {
+        if (!entry.isIntersecting) return;
+        intro.disconnect();
+        introTimer = setTimeout(() => showFace(false), 650);
+      }, { threshold: 0.5 });
+      intro.observe(phone);
     }
   }
 })();

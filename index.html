@@ -14,10 +14,10 @@
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
   <link href="https://fonts.googleapis.com/css2?family=Inter:opsz,wght@14..32,400..700&display=swap" rel="stylesheet">
   <link href="https://fonts.googleapis.com/css2?family=Oswald:wght@500&text=0123456789%3A&display=swap" rel="stylesheet">
-  <link rel="stylesheet" href="/assets/css/site.css?v=26">
+  <link rel="stylesheet" href="/assets/css/site.css?v=27">
   <script src="/assets/js/config.js?v=25"></script>
-  <script src="/assets/js/site.js?v=26" defer></script>
-  <script src="/assets/js/live.js?v=27" defer></script>
+  <script src="/assets/js/site.js?v=27" defer></script>
+  <script src="/assets/js/live.js?v=28" defer></script>
   <script src="/assets/js/together.js?v=25" defer></script>
 </head>
 <body>
@@ -355,65 +355,52 @@
         <h2 class="section__title reveal"><span class="section__num">04</span>Телефон</h2>
         <div class="phone-block">
           <div class="panel phone-stage reveal">
-            <div class="iphone" id="iphone" tabindex="0" role="button" aria-label="Повернуть iPhone">
-              <div class="iphone__face iphone__front">
-                <span class="iphone__btn iphone__btn--action"></span>
-                <span class="iphone__btn iphone__btn--up"></span>
-                <span class="iphone__btn iphone__btn--down"></span>
-                <span class="iphone__btn iphone__btn--power"></span>
-                <div class="iphone__screen">
-                  <div class="iphone__status">
-                    <span></span>
-                    <span class="iphone__status-icons">
+            <div class="iphone" id="iphone" tabindex="0" role="button" aria-label="Показать заднюю панель iPhone">
+              <div class="iphone__body" aria-hidden="true">
+                <div class="iphone__face iphone__front">
+                  <img class="iphone__shell" src="/assets/media/iphone-15-pro-front.webp" width="887" height="1774" loading="lazy" decoding="async" draggable="false" alt="">
+                  <div class="iphone__screen">
+                    <div class="iphone__status">
                       <svg class="ico"><use href="#i-signal"/></svg><svg class="ico"><use href="#i-wifi"/></svg>
                       <span class="iphone__battery"><i></i></span>
-                    </span>
-                  </div>
-                  <span class="iphone__island"></span>
-                  <span class="iphone__date" id="iphone-date"></span>
-                  <span class="iphone__time" data-clock="lock">--:--</span>
-                  <span class="iphone__fg" aria-hidden="true"></span>
-                  <div class="iphone__np" id="iphone-np" hidden>
-                    <div class="iphone__np-row">
-                      <span class="iphone__np-cover" id="iphone-np-cover"></span>
-                      <span class="iphone__np-text"><b id="iphone-np-title"></b><i id="iphone-np-artist"></i></span>
-                      <svg class="ico iphone__np-wave"><use href="#i-bars"/></svg>
                     </div>
-                    <div class="iphone__np-progress" id="iphone-np-progress" hidden>
-                      <span id="iphone-np-pos">0:00</span>
-                      <span class="iphone__np-bar"><i id="iphone-np-fill"></i></span>
-                      <span id="iphone-np-left">−0:00</span>
+                    <span class="iphone__island"></span>
+                    <span class="iphone__date" id="iphone-date"></span>
+                    <span class="iphone__time" data-clock="lock">--:--</span>
+                    <span class="iphone__fg" aria-hidden="true"></span>
+                    <div class="iphone__np" id="iphone-np" hidden>
+                      <div class="iphone__np-row">
+                        <span class="iphone__np-cover" id="iphone-np-cover"><svg class="ico"><use href="#i-music"/></svg></span>
+                        <span class="iphone__np-text"><b id="iphone-np-title"></b><i id="iphone-np-artist"></i></span>
+                        <svg class="ico iphone__np-wave"><use href="#i-bars"/></svg>
+                      </div>
+                      <div class="iphone__np-progress" id="iphone-np-progress" hidden>
+                        <span id="iphone-np-pos">0:00</span>
+                        <span class="iphone__np-bar"><i id="iphone-np-fill"></i></span>
+                        <span id="iphone-np-left">−0:00</span>
+                      </div>
+                      <div class="iphone__np-controls">
+                        <svg class="ico ico--dim"><use href="#i-star-fill"/></svg>
+                        <svg class="ico"><use href="#i-prev"/></svg>
+                        <svg class="ico ico--big"><use id="iphone-np-play" href="#i-pause"/></svg>
+                        <svg class="ico"><use href="#i-next"/></svg>
+                        <svg class="ico ico--dim"><use href="#i-pods"/></svg>
+                      </div>
                     </div>
-                    <div class="iphone__np-controls">
-                      <svg class="ico ico--dim"><use href="#i-star-fill"/></svg>
-                      <svg class="ico"><use href="#i-prev"/></svg>
-                      <svg class="ico ico--big"><use id="iphone-np-play" href="#i-pause"/></svg>
-                      <svg class="ico"><use href="#i-next"/></svg>
-                      <svg class="ico ico--dim"><use href="#i-pods"/></svg>
+                    <div class="iphone__dock">
+                      <span class="iphone__round"><svg class="ico"><use href="#i-torch"/></svg></span>
+                      <span class="iphone__round"><svg class="ico"><use href="#i-camera"/></svg></span>
                     </div>
+                    <span class="iphone__home"></span>
+                    <span class="iphone__glare"></span>
                   </div>
-                  <div class="iphone__dock">
-                    <span class="iphone__round"><svg class="ico"><use href="#i-torch"/></svg></span>
-                    <span class="iphone__round"><svg class="ico"><use href="#i-camera"/></svg></span>
-                  </div>
-                  <span class="iphone__home"></span>
-                  <span class="iphone__glare"></span>
                 </div>
-              </div>
-              <div class="iphone__face iphone__back">
-                <span class="iphone__btn iphone__btn--action"></span>
-                <span class="iphone__btn iphone__btn--up"></span>
-                <span class="iphone__btn iphone__btn--down"></span>
-                <span class="iphone__btn iphone__btn--power"></span>
-                <div class="iphone__plateau">
-                  <span class="lens l1"><i></i></span><span class="lens l2"><i></i></span><span class="lens l3"><i></i></span>
-                  <span class="flash"></span><span class="lidar"></span><span class="mic"></span>
+                <div class="iphone__face iphone__back">
+                  <img class="iphone__shell" src="/assets/media/iphone-15-pro-back.webp" width="887" height="1774" loading="lazy" decoding="async" draggable="false" alt="">
                 </div>
-                <svg class="iphone__apple" viewBox="0 0 24 24" aria-hidden="true"><path d="M12.152 6.896c-.948 0-2.415-1.078-3.96-1.04-2.04.027-3.91 1.183-4.961 3.014-2.117 3.675-.546 9.103 1.519 12.09 1.013 1.454 2.208 3.09 3.792 3.039 1.52-.065 2.09-.987 3.935-.987 1.831 0 2.35.987 3.96.948 1.637-.026 2.676-1.48 3.676-2.948 1.156-1.688 1.636-3.325 1.662-3.415-.039-.013-3.182-1.221-3.22-4.857-.026-3.04 2.48-4.494 2.597-4.559-1.429-2.09-3.623-2.324-4.39-2.376-2-.156-3.675 1.09-4.61 1.09zM15.53 3.83c.843-1.012 1.4-2.427 1.245-3.83-1.207.052-2.662.805-3.532 1.818-.78.896-1.454 2.338-1.273 3.714 1.338.104 2.715-.688 3.559-1.701"/></svg>
-                <span class="iphone__sheen"></span>
               </div>
             </div>
-            <button class="btn btn--ghost btn--sm phone-flip" type="button" id="phone-flip"><svg class="ico"><use href="#i-rotate"/></svg>Повернуть</button>
+            <button class="btn btn--ghost btn--sm phone-flip" type="button" id="phone-flip" aria-controls="iphone" aria-label="Повернуть. Показать заднюю панель iPhone"><svg class="ico"><use href="#i-rotate"/></svg>Повернуть</button>
           </div>
 
           <div class="phone-info">
