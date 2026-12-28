@@ -177,7 +177,7 @@
       $('#iphone-np-title').textContent = shown.title;
       $('#iphone-np-artist').textContent = shown.artist;
       const phoneCover = $('#iphone-np-cover');
-      phoneCover.style.backgroundImage = bg(shown.cover);
+      $('#iphone-np').style.setProperty('--cover', bg(shown.cover) || 'none');
       phoneCover.classList.toggle('has-cover', Boolean(shown.cover));
     }
   };

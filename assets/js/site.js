@@ -102,22 +102,16 @@
   const fmt = (opts) => new Intl.DateTimeFormat('ru-RU', { timeZone: TZ, ...opts });
   const hm = fmt({ hour: '2-digit', minute: '2-digit', hourCycle: 'h23' });
   const hms = fmt({ hour: '2-digit', minute: '2-digit', second: '2-digit', hourCycle: 'h23' });
-  const dateFmt = { format: (d) => `${fmt({ weekday: 'short' }).format(d)} ${fmt({ day: 'numeric' }).format(d)} ${fmt({ month: 'short' }).format(d)}` };
+  const dateFmt = fmt({ weekday: 'long', month: 'long', day: 'numeric' });
   const offset = () => {
     const name = new Intl.DateTimeFormat('en-US', { timeZone: TZ, timeZoneName: 'shortOffset' })
       .formatToParts(new Date()).find((p) => p.type === 'timeZoneName').value;
     return name.replace('GMT', 'UTC');
   };
-  // Часы на экране айфона: «00:00» шире, чем «11:11», и без подгонки цифры вылезают за экран.
-  // Меряем строку на canvas (поворот телефона на замер не влияет) и сжимаем по ширине, высота не меняется.
-  const measure = document.createElement('canvas').getContext('2d');
+  // Измеряем отрисованный шрифт до 3D-трансформации.
   const fitLockClock = (el) => {
-    const cs = getComputedStyle(el);
-    measure.font = `${cs.fontWeight} ${cs.fontSize} ${cs.fontFamily}`;
-    const text = el.textContent;
-    const width = measure.measureText(text).width + (parseFloat(cs.letterSpacing) || 0) * text.length;
-    const room = el.clientWidth - 16;          // по 8 px воздуха от краёв экрана
-    if (width > 0 && room > 0) el.style.setProperty('--fit', Math.min(1, room / width).toFixed(3));
+    const width = el.offsetWidth;
+    if (width) el.style.setProperty('--fit', (el.parentElement.clientWidth * .9 / width).toFixed(4));
   };
   const fitAllClocks = () => $$('[data-clock="lock"]').forEach(fitLockClock);
   document.fonts.ready.then(fitAllClocks);
@@ -188,12 +182,55 @@
   if (phone) {
     const stage = phone.closest('.phone-stage');
     const button = $('#phone-flip');
+
+    // Замкнутый контур в миллиметрах. Плоскости стыкуются по касательным
+    // к четырём скруглениям, затем масштабируются вместе с фотографиями.
+    const buildFrame = () => {
+      const w = 71.6, h = 146.6, r = 13.6;
+      const corners = [[r, r], [w - r, r], [w - r, h - r], [r, h - r]];
+      const sides = ['top', 'right', 'bottom', 'left'];
+      const steps = 10;
+      const points = [];
+      corners.forEach(([cx, cy], i) => {
+        for (let k = 0; k <= steps; k++) {
+          const a = (i - 2 + k / steps) * Math.PI / 2;
+          points.push([cx + r * Math.cos(a), cy + r * Math.sin(a), k === steps ? sides[i] : 'corner']);
+        }
+      });
+      const rim = document.createDocumentFragment();
+      points.forEach(([x, y, side], i) => {
+        const [u, v] = points[(i + 1) % points.length];
+        const angle = Math.atan2(v - y, u - x);
+        const edge = document.createElement('span');
+        edge.className = 'iphone__edge iphone__edge--' + side;
+        edge.style.left = (x + u) * 50 / w + '%';
+        edge.style.top = (y + v) * 50 / h + '%';
+        edge.style.width = 'calc(' + Math.hypot(u - x, v - y) * 100 / w + '% + .55px)';
+        edge.style.transform = 'translate(-50%, -50%) rotateZ(' + angle + 'rad) rotateX(90deg)';
+        edge.style.setProperty('--metal', (29 + 10 * Math.cos(angle + .65)).toFixed(1) + '%');
+        if (side === 'left') edge.append(document.createElement('i'));
+        rim.append(edge);
+      });
+      $('.iphone__body', phone).prepend(rim);
+    };
+    buildFrame();
+
     let introTimer;
     let intro;
     let flipped = false;
-    const showFace = (back) => {
+    let pitch;
+    const showFace = (back, animate = true) => {
       flipped = back;
       phone.style.setProperty('--flip', back ? '180deg' : '0deg');
+      // На сенсорном экране нет наведения. При развороте показываем торцы по очереди.
+      if (animate && !reduced) {
+        pitch?.cancel();
+        pitch = phone.animate([
+          { rotate: 'x 0deg' },
+          { rotate: back ? 'x 20deg' : 'x -20deg', offset: .36 },
+          { rotate: 'x 0deg' },
+        ], { duration: 880, easing: 'ease-in-out' });
+      }
       const action = back ? 'Показать экран iPhone' : 'Показать заднюю панель iPhone';
       phone.setAttribute('aria-label', action);
       button.setAttribute('aria-label', 'Повернуть. ' + action);
@@ -218,8 +255,8 @@
         const x = (e.clientX - r.left) / r.width - 0.5;
         const y = (e.clientY - r.top) / r.height - 0.5;
         phone.classList.add('is-tracking');
-        phone.style.setProperty('--ry', `${x * 22}deg`);
-        phone.style.setProperty('--rx', `${-y * 14}deg`);
+        phone.style.setProperty('--ry', `${x * 32}deg`);
+        phone.style.setProperty('--rx', `${-y * 44}deg`);
       });
       stage.addEventListener('pointerleave', () => {
         phone.classList.remove('is-tracking');
@@ -228,7 +265,7 @@
       });
 
       // Запускаем первый поворот только один раз. Любое действие посетителя его отменяет.
-      showFace(true);
+      showFace(true, false);
       intro = new IntersectionObserver(([entry]) => {
         if (!entry.isIntersecting) return;
         intro.disconnect();

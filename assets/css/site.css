@@ -326,19 +326,42 @@ a.now__cover[href]:hover { transform: scale(1.035) rotate(-.6deg); }
 .iphone:focus-visible { border-radius: 20% / 10%; outline-offset: 6px; }
 .iphone.is-tracking { transition-duration: .2s; }
 .iphone__body {
-  --depth: calc(var(--phone-width) * .05);
+  --depth: calc(var(--phone-width) * .0576);
   position: absolute; inset: 0; transform-style: preserve-3d;
   /* В покое видимая сторона на z=0, чтобы текст на экране оставался резким. */
   transform: translateZ(calc(-1 * var(--depth))) rotateY(var(--flip));
   transition: transform .88s cubic-bezier(.45, .05, .18, 1);
 }
-.iphone__body::before, .iphone__body::after {
-  content: ''; position: absolute; top: 8%; bottom: 8%; width: calc(2 * var(--depth));
+/* Локальная ось Y каждой полоски идёт от задней панели к стеклу. */
+.iphone__edge {
+  display: block; position: absolute; height: calc(2 * var(--depth) + .25px);
   -webkit-backface-visibility: hidden; backface-visibility: hidden;
-  background: linear-gradient(90deg, #292a2b, #686867 16%, #444446 48%, #656463 87%, #252527);
+  background: linear-gradient(#212123, #a4a4a5 5%, #ffffff12 13%, #0001 68%, #0003 86%, #aaa 95%, #1b1b1b),
+              hsl(230 3% var(--metal));
 }
-.iphone__body::before { left: 0; transform: translateX(-50%) rotateY(-90deg); }
-.iphone__body::after { right: 0; transform: translateX(50%) rotateY(90deg); }
+.iphone__edge--corner { transform-style: preserve-3d; }
+.iphone__edge--corner::before {
+  content: ''; position: absolute; inset: 0 -2px; background: inherit; transform: translateZ(-.5px);
+}
+.iphone__edge--bottom::before, .iphone__edge--right::before, .iphone__edge--left::before,
+.iphone__edge--left::after, .iphone__edge--bottom::after, .iphone__edge i {
+  content: ''; position: absolute; top: 31%; height: 38%; border-radius: 999px;
+}
+.iphone__edge--bottom::before {
+  left: 34%; width: 32%; background: #101013; box-shadow: inset 0 1px 2px #08080b, 0 1px 0 #fff6;
+}
+.iphone__edge--bottom::after {
+  inset: 34% 1%; height: 32%;
+  background: radial-gradient(circle, #131315 34%, transparent 42%) 0 50% / 5.55% 100%;
+  clip-path: polygon(0 0, 27% 0, 27% 100%, 73% 100%, 73% 0, 100% 0, 100% 100%, 0 100%);
+}
+.iphone__edge--right::before, .iphone__edge--left::before, .iphone__edge--left::after, .iphone__edge i {
+  background: linear-gradient(#9b9b9d, #505052); box-shadow: 0 0 0 1px #171719, inset 0 1px 0 #ffffff60;
+}
+.iphone__edge--right::before { left: 28%; width: 13%; }
+.iphone__edge--left::before { right: 23%; width: 8%; }
+.iphone__edge--left i { right: 33.5%; width: 8%; }
+.iphone__edge--left::after { right: 13%; width: 4.7%; }
 .iphone__face {
   position: absolute; inset: 0; border-radius: 20% / 9.7%;
   -webkit-backface-visibility: hidden; backface-visibility: hidden;
@@ -361,7 +384,9 @@ a.now__cover[href]:hover { transform: scale(1.035) rotate(-.6deg); }
 .iphone__screen {
   position: absolute; inset: 2.12% 4.2%; border-radius: 17.3% / 8.07%; overflow: hidden;
   container-type: inline-size;
-  background: #0b0b14 url('/assets/media/wallpaper-lock.webp') center / cover no-repeat;
+  background: radial-gradient(ellipse at 87% 2%, #718be960, transparent 53%),
+              radial-gradient(ellipse at 4% 55%, #8697db33, transparent 54%),
+              #0b0b14 url('/assets/media/wallpaper-lock.webp') center / cover no-repeat;
   color: #fff; font-family: -apple-system, 'SF Pro Text', var(--font); font-variant-numeric: tabular-nums;
 }
 .iphone__island {
@@ -383,18 +408,19 @@ a.now__cover[href]:hover { transform: scale(1.035) rotate(-.6deg); }
 }
 .iphone__battery i { display: block; width: 76%; height: 100%; border-radius: .44cqw; background: #fff; }
 .iphone__date {
-  position: absolute; top: 17cqw; width: 100%; text-align: center;
-  font-size: 5.9cqw; font-weight: 550; letter-spacing: -.025em; color: rgba(248, 248, 253, .95);
+  position: absolute; top: 19cqw; width: 100%; text-align: center;
+  font-size: 5.8cqw; font-weight: 560; letter-spacing: -.025em; color: #ebedf8;
 }
 .iphone__date::first-letter { text-transform: uppercase; }
 .iphone__time {
-  position: absolute; top: 23.7cqw; width: 100%; text-align: center;
-  font: 500 44cqw/1.1 'Oswald', 'Bahnschrift Condensed', 'Arial Narrow', sans-serif;
-  letter-spacing: -.015em; transform-origin: top center; transform: scale(var(--fit, .86), 1.68);
-  color: transparent; background: linear-gradient(175deg, #ffffffdc, #ebeefa80 47%, #cbd6ff57 88%);
+  position: absolute; top: 26cqw; left: 50%; width: max-content; line-height: 1;
+  font-family: var(--font); font-weight: 625; font-size: 35cqw; letter-spacing: -.045em;
+  font-variant-numeric: tabular-nums; white-space: nowrap; text-align: center;
+  transform-origin: top center; transform: translateX(-50%) scale(var(--fit, .95), 1.78);
+  color: transparent;
+  background: linear-gradient(160deg, #fff 6%, #e0e6f9bd 45%, #e4ecff8a 68%, #fff8 98%);
   -webkit-background-clip: text; background-clip: text;
-  -webkit-text-stroke: .24cqw rgba(255, 255, 255, .75);
-  filter: drop-shadow(0 1px 8px rgba(202, 212, 255, .12));
+  filter: drop-shadow(0 1px 4px #b4c6ff29);
 }
 /* Нижняя лента обоев проходит перед часами. */
 .iphone__fg {
@@ -409,14 +435,21 @@ a.now__cover[href]:hover { transform: scale(1.035) rotate(-.6deg); }
               inset 0 -1px 3px rgba(255,255,255,.06), 0 6px 16px rgba(0,0,0,.2);
 }
 .iphone__np {
-  position: absolute; bottom: 31cqw; left: 4cqw; right: 4cqw;
+  position: absolute; bottom: 32cqw; left: 4cqw; right: 4cqw;
   padding: 5.3cqw 5.8cqw 5.1cqw; border-radius: 10cqw;
+  isolation: isolate; overflow: hidden;
+  background: linear-gradient(135deg, #f3f6ff33, #bcc9fd10 65%), #171d3766;
   -webkit-backdrop-filter: blur(10px) saturate(1.35); backdrop-filter: blur(10px) saturate(1.35);
+}
+.iphone__np::before {
+  content: ''; position: absolute; inset: -14%; z-index: -1;
+  background: var(--cover, none) center / cover;
+  filter: blur(9cqw) saturate(1.4); opacity: .16;
 }
 .iphone__np-row { display: flex; gap: 3.6cqw; align-items: center; }
 .iphone__np-cover {
   display: grid; place-items: center; width: 16cqw; height: 16cqw; flex: none; border-radius: 3.7cqw;
-  background: rgba(255,255,255,.12) center / cover; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
+  background: rgba(255,255,255,.12) var(--cover, none) center / cover; box-shadow: inset 0 0 0 1px rgba(255,255,255,.08);
 }
 .iphone__np-cover .ico { width: 7.4cqw; height: 7.4cqw; }
 .iphone__np-cover.has-cover .ico { visibility: hidden; }
